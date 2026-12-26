@@ -129,20 +129,25 @@ export default function Home() {
       setNotice("Choose a location from the database suggestions. Verified town and stop data is still being added.");
       return;
     }
-    const matchingRoute = routes
+    const matchingRoutes = routes
       .filter(route => (mode === "all" || route.transport_mode === mode) && route.route_status !== "inactive")
-      .sort((a, b) => Number(b.route_status === "verified") - Number(a.route_status === "verified"))
-      .find(route => {
+      .filter(route => {
         const orderedStops = [...(route.route_stops ?? [])].sort((a, b) => a.stop_sequence - b.stop_sequence);
         const names = orderedStops.map(item => item.transport_stops?.name_en?.toLowerCase() ?? "");
         const fromIndex = names.findIndex(name => name.includes(from.trim().toLowerCase()));
         const toIndex = names.findIndex(name => name.includes(to.trim().toLowerCase()));
         return fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex;
       });
+    // In All mode, prefer a recorded bus corridor so a rail advisory does not
+    // obscure other route records for the same journey.
+    const matchingRoute = mode === "all"
+      ? matchingRoutes.find(route => route.transport_mode === "bus") ?? matchingRoutes.find(route => route.transport_mode === "train")
+      : matchingRoutes.find(route => route.route_status === "verified") ?? matchingRoutes[0];
+
     if (matchingRoute?.transport_mode === "train" && matchingRoute.route_status === "verified") {
-      setNotice("A verified Batticaloa railway-line segment connects these stations. Current departure times and train availability are not yet loaded, so check Sri Lanka Railways before travelling.");
+      setNotice("Railway connection found: the Batticaloa railway-line segment connects these stations. Current departure times and train availability are not yet loaded. Check Sri Lanka Railways before travelling.");
     } else if (matchingRoute?.transport_mode === "bus") {
-      setNotice("A bus corridor is recorded for these locations, but it is marked unverified. Its current operation, exact stops and timetable must be confirmed before it can be recommended.");
+      setNotice("Bus corridor found: this route is recorded for these locations, but it still needs verification. Confirm current operation, exact stops and timetable with the relevant operator before travelling.");
     } else {
       setNotice("These locations are in the database, but we do not yet have a verified route between them.");
     }
