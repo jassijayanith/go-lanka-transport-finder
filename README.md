@@ -42,7 +42,7 @@ Copy `.env.example` to `.env.local` when Supabase integration is introduced. Do 
 ## Planned milestones
 
 1. Frontend foundation (current)
-2. Location and stop database for all nine provinces
+2. Foundational Supabase/PostgreSQL + PostGIS schema and province/district seed (migration added; apply it to your Supabase project)
 3. Verified bus route and timetable ingestion
 4. Sri Lanka Railways timetable integration
 5. Multimodal routing (bus + rail transfers)
