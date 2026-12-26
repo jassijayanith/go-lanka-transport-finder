@@ -15,6 +15,7 @@ type TransportRoute = {
   id: number; code: string | null; name_en: string;
   transport_mode: "bus" | "train"; route_status: "verified" | "unverified" | "inactive";
   notes: string | null; route_stops: RouteStop[];
+  data_sources: { publisher: string; dataset_name: string; source_url: string | null } | null;
 };
 
 const popular = [
@@ -79,7 +80,7 @@ export default function Home() {
         const [districtResult, placeResult, routeResult] = await Promise.all([
           supabase!.from("districts").select("name_en").order("name_en"),
           supabase!.from("places").select("name_en, districts(name_en)").eq("is_verified", true).order("name_en"),
-          supabase!.from("transport_routes").select("id, code, name_en, transport_mode, route_status, notes, route_stops(stop_sequence, transport_stops(name_en, stop_type, is_verified))").order("transport_mode").order("name_en")
+          supabase!.from("transport_routes").select("id, code, name_en, transport_mode, route_status, notes, data_sources(publisher, dataset_name, source_url), route_stops(stop_sequence, transport_stops(name_en, stop_type, is_verified))").order("transport_mode").order("name_en")
         ]);
         if (districtResult.error) throw districtResult.error;
         if (placeResult.error) throw placeResult.error;
@@ -128,13 +129,16 @@ export default function Home() {
       setNotice("Choose a location from the database suggestions. Verified town and stop data is still being added.");
       return;
     }
-    const matchingRoute = routes.find(route => {
-      const orderedStops = [...(route.route_stops ?? [])].sort((a, b) => a.stop_sequence - b.stop_sequence);
-      const names = orderedStops.map(item => item.transport_stops?.name_en?.toLowerCase() ?? "");
-      const fromIndex = names.findIndex(name => name.includes(from.trim().toLowerCase()));
-      const toIndex = names.findIndex(name => name.includes(to.trim().toLowerCase()));
-      return fromIndex >= 0 && toIndex > fromIndex;
-    });
+    const matchingRoute = routes
+      .filter(route => (mode === "all" || route.transport_mode === mode) && route.route_status !== "inactive")
+      .sort((a, b) => Number(b.route_status === "verified") - Number(a.route_status === "verified"))
+      .find(route => {
+        const orderedStops = [...(route.route_stops ?? [])].sort((a, b) => a.stop_sequence - b.stop_sequence);
+        const names = orderedStops.map(item => item.transport_stops?.name_en?.toLowerCase() ?? "");
+        const fromIndex = names.findIndex(name => name.includes(from.trim().toLowerCase()));
+        const toIndex = names.findIndex(name => name.includes(to.trim().toLowerCase()));
+        return fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex;
+      });
     if (matchingRoute?.transport_mode === "train" && matchingRoute.route_status === "verified") {
       setNotice("A verified Batticaloa railway-line segment connects these stations. Current departure times and train availability are not yet loaded, so check Sri Lanka Railways before travelling.");
     } else if (matchingRoute?.transport_mode === "bus") {
@@ -263,9 +267,11 @@ export default function Home() {
                 <h3>{route.name_en}</h3>
                 <div className="route-stop-line">{stopNames.map((name, index) => <span key={`${route.id}-${index}`}>{index > 0 && <ArrowRight size={13} />}{name}</span>)}</div>
                 {route.notes && <p>{route.notes}</p>}
+                {route.data_sources?.source_url && <a className="route-source" href={route.data_sources.source_url} target="_blank" rel="noreferrer">Source: {route.data_sources.publisher} <ArrowRight size={12} /></a>}
               </article>;
             })}
           </div>}
+        <div className="route-advisory"><strong>Vakarai:</strong> No direct Batticaloa–Vakarai bus service has been verified in the sources collected. The route data currently reaches Oddaimavadi; confirm any onward local connection before travelling. <strong>Vellaveli:</strong> the Kaluwanchikudy connection is recorded only as historical evidence and is not a confirmed current service.</div>
       </section>
 
       <section className="features" id="how-it-works">
