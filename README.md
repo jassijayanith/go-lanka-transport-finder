@@ -9,11 +9,15 @@ A nationwide public transport discovery and journey-planning platform for Sri La
 The responsive frontend is connected to Supabase and now includes the first Batticaloa transport data release:
 - Live autocomplete from verified districts and named places
 - Batticaloa railway-line district segment with six station records
-- Three Batticaloa bus corridor records sourced from the UDA development plan and clearly marked unverified
-- Route catalogue showing route status, stop sequence and source notes
-- Journey lookup distinguishes documented railway segments from unverified bus corridors
+- Batticaloa–Valachchenai and Batticaloa–Eravur segments from reported SLTB route 875/1
+- Batticaloa–Kalmunai and Batticaloa–Kaluwanchikudy segments from reported SLTB route 881/06
+- Batticaloa–Oddaimavadi segment from route 48/34 route-stop listing
+- Kaluwanchikudy–Vellaveli historical local bus link, clearly marked as historical and unverified
+- Vakarai place record, with an explicit warning that a direct Batticaloa–Vakarai bus has not been verified
+- Route catalogue displays provenance links, stop sequence and verification status
+- Journey search checks routes in either direction and respects the selected transport mode
 
-**Important:** Current train departure times, bus schedules, fares, exact bus boarding points and intermediate bus stops have not yet been loaded. The three bus corridors are historical planning references and must be reconfirmed before being recommended.
+**Important:** These bus route paths are discovery records, not confirmed live services. Some are based on 2024/2025 vehicle observations or third-party route listings; UDA frequency figures are historical data attributed to 2022. Exact boarding points, current operations, departure times and fares are not confirmed. No bus route has been marked verified.
 
 ## Technology
 
@@ -47,7 +51,7 @@ For Vercel, add the same two variables in Project Settings → Environment Varia
 
 1. Frontend foundation (completed)
 2. Supabase/PostgreSQL + PostGIS schema, province/district seed and browser connection (completed)
-3. Batticaloa bus corridor verification, exact stops and timetable collection (in progress)
+3. Batticaloa bus corridor collection and source-linked route records (initial import completed; official timetable verification in progress)
 4. Batticaloa railway timetable integration
 5. Multimodal routing (bus + rail transfers)
 6. Map and nearby-stop discovery
