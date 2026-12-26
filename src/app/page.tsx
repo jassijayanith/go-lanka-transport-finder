@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import {
   ArrowDownUp, ArrowRight, BusFront, CalendarDays, ChevronDown, Clock3,
   Compass, MapPin, Menu, Navigation, Search, TrainFront, Languages,
@@ -8,26 +9,7 @@ import {
 } from "lucide-react";
 
 type Mode = "all" | "bus" | "train";
-type Place = { name: string; district: string };
-
-const places: Place[] = [
-  { name: "Colombo Fort", district: "Colombo" },
-  { name: "Batticaloa", district: "Batticaloa" },
-  { name: "Kandy", district: "Kandy" },
-  { name: "Galle", district: "Galle" },
-  { name: "Jaffna", district: "Jaffna" },
-  { name: "Trincomalee", district: "Trincomalee" },
-  { name: "Anuradhapura", district: "Anuradhapura" },
-  { name: "Badulla", district: "Badulla" },
-  { name: "Ampara", district: "Ampara" },
-  { name: "Kalmunai", district: "Ampara" },
-  { name: "Matara", district: "Matara" },
-  { name: "Negombo", district: "Gampaha" },
-  { name: "Kurunegala", district: "Kurunegala" },
-  { name: "Polonnaruwa", district: "Polonnaruwa" },
-  { name: "Ratnapura", district: "Ratnapura" },
-  { name: "Nuwara Eliya", district: "Nuwara Eliya" }
-];
+type Place = { name: string; district: string; kind: "town" | "district" };
 
 const popular = [
   { from: "Colombo Fort", to: "Kandy", label: "Hill Country" },
@@ -36,8 +18,8 @@ const popular = [
   { from: "Batticaloa", to: "Colombo Fort", label: "Eastern Province" }
 ];
 
-function LocationInput({ label, value, onChange, placeholder }: {
-  label: string; value: string; onChange: (value: string) => void; placeholder: string;
+function LocationInput({ label, value, onChange, placeholder, places }: {
+  label: string; value: string; onChange: (value: string) => void; placeholder: string; places: Place[];
 }) {
   const [open, setOpen] = useState(false);
   const matches = useMemo(() => places.filter(p =>
@@ -63,7 +45,7 @@ function LocationInput({ label, value, onChange, placeholder }: {
         <div className="suggestions">
           {matches.map(place => (
             <button type="button" key={place.name} onMouseDown={() => { onChange(place.name); setOpen(false); }}>
-              <MapPin size={15} /><span>{place.name}<small>{place.district} District</small></span>
+              <MapPin size={15} /><span>{place.name}<small>{place.kind === "district" ? "District" : `${place.district} District`}</small></span>
             </button>
           ))}
         </div>
@@ -73,12 +55,44 @@ function LocationInput({ label, value, onChange, placeholder }: {
 }
 
 export default function Home() {
-  const [from, setFrom] = useState("Colombo Fort");
-  const [to, setTo] = useState("Kandy");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [mode, setMode] = useState<Mode>("all");
   const [date, setDate] = useState("");
   const [language, setLanguage] = useState("English");
   const [notice, setNotice] = useState("");
+  const [places, setPlaces] = useState<Place[]>([]);
+  const [connection, setConnection] = useState<"checking" | "connected" | "missing" | "error">("checking");
+
+  useEffect(() => {
+    if (!supabase) { setConnection("missing"); return; }
+    let active = true;
+    async function loadLocations() {
+      try {
+        const [districtResult, placeResult] = await Promise.all([
+          supabase!.from("districts").select("name_en").order("name_en"),
+          supabase!.from("places").select("name_en, districts(name_en)").eq("is_verified", true).order("name_en")
+        ]);
+        if (districtResult.error) throw districtResult.error;
+        if (placeResult.error) throw placeResult.error;
+        if (!active) return;
+        const districtOptions: Place[] = (districtResult.data ?? []).map(row => ({ name: row.name_en, district: row.name_en, kind: "district" }));
+        const townOptions: Place[] = (placeResult.data ?? []).map(row => {
+          const relation = row.districts as unknown as { name_en: string } | { name_en: string }[] | null;
+          const district = Array.isArray(relation) ? relation[0]?.name_en : relation?.name_en;
+          return { name: row.name_en, district: district ?? "Sri Lanka", kind: "town" };
+        });
+        const merged = [...townOptions, ...districtOptions].filter((item, index, all) => all.findIndex(other => other.name.toLowerCase() === item.name.toLowerCase()) === index);
+        setPlaces(merged);
+        setConnection("connected");
+      } catch (error) {
+        console.error("Unable to load transport locations from Supabase", error);
+        if (active) setConnection("error");
+      }
+    }
+    loadLocations();
+    return () => { active = false; };
+  }, []);
 
   function swapLocations() {
     setFrom(to);
@@ -95,7 +109,16 @@ export default function Home() {
       setNotice("Choose two different locations to plan your journey.");
       return;
     }
-    setNotice("Journey search interface is ready. Verified nationwide timetable data will be connected in the next development stage.");
+    if (connection !== "connected") {
+      setNotice(connection === "missing" ? "Supabase is not configured. Add the project URL and publishable key to your environment variables." : "The location database is not available right now. Please try again shortly.");
+      return;
+    }
+    const knownNames = new Set(places.map(place => place.name.toLowerCase()));
+    if (!knownNames.has(from.trim().toLowerCase()) || !knownNames.has(to.trim().toLowerCase())) {
+      setNotice("Choose a location from the database suggestions. Verified town and stop data is still being added.");
+      return;
+    }
+    setNotice("Your locations were found in the Go Lanka database. Verified bus and train routes and timetables have not been published yet, so a journey result cannot be confirmed.");
   }
 
   return (
@@ -143,9 +166,9 @@ export default function Home() {
           </div>
           <form onSubmit={searchJourney}>
             <div className="locations">
-              <LocationInput label="FROM" value={from} onChange={setFrom} placeholder="Choose starting point" />
+              <LocationInput label="FROM" value={from} onChange={setFrom} placeholder="Choose starting point" places={places} />
               <button className="swap-button" type="button" onClick={swapLocations} aria-label="Swap origin and destination"><ArrowDownUp size={17} /></button>
-              <LocationInput label="TO" value={to} onChange={setTo} placeholder="Where are you going?" />
+              <LocationInput label="TO" value={to} onChange={setTo} placeholder="Where are you going?" places={places} />
             </div>
             <div className="form-bottom">
               <div className="date-field">
@@ -164,7 +187,7 @@ export default function Home() {
             <button className="search-button" type="submit"><Search size={19} /> Find my journey <ArrowRight size={18} /></button>
             {notice && <p className="notice" role="status">{notice}</p>}
           </form>
-          <div className="planner-foot"><span><ShieldCheck size={14} /> Timetable information will be clearly labelled</span><span>Free to use</span></div>
+          <div className="planner-foot"><span><ShieldCheck size={14} /> {connection === "connected" ? `${places.filter(place => place.kind === "district").length} districts loaded from Supabase` : connection === "checking" ? "Connecting to location database…" : connection === "missing" ? "Database configuration required" : "Database connection unavailable"}</span><span>{connection === "connected" ? "Database connected" : "Free to use"}</span></div>
         </div>
       </section>
 
@@ -180,12 +203,12 @@ export default function Home() {
 
       <section className="destinations section-shell" id="destinations">
         <div className="section-heading">
-          <div><span className="section-kicker">GET INSPIRED</span><h2>Popular journeys</h2><p>Start with a familiar route and explore the island from there.</p></div>
+          <div><span className="section-kicker">GET INSPIRED</span><h2>Journey ideas</h2><p>Example destinations only. Route availability is not yet verified.</p></div>
           <a href="#planner">Plan your own <ArrowRight size={16} /></a>
         </div>
         <div className="destination-grid">
           {popular.map((item, index) => (
-            <button className="destination-card" key={item.to} onClick={() => { setFrom(item.from); setTo(item.to); document.getElementById("planner")?.scrollIntoView({ behavior: "smooth" }); }}>
+            <button className="destination-card" key={item.to} onClick={() => { setFrom(item.from); setTo(item.to); setNotice("This is an example journey idea, not a verified transport service. Choose database suggestions to check supported locations."); document.getElementById("planner")?.scrollIntoView({ behavior: "smooth" }); }}>
               <div className={"destination-art art-" + index}><span>{item.label}</span><div className="route-illustration"><span /><i /><span /></div></div>
               <div className="destination-info"><div><small>FROM</small><strong>{item.from}</strong></div><ArrowRight size={17} /><div><small>TO</small><strong>{item.to}</strong></div></div>
               <div className="destination-footer">Explore journey <ArrowRight size={14} /></div>
