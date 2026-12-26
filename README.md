@@ -22,7 +22,10 @@ This repository contains the first responsive frontend milestone:
 - React + TypeScript
 - Tailwind-free custom CSS for the initial visual milestone
 - Lucide icons
-- Planned: Supabase/PostgreSQL + PostGIS, OpenStreetMap, GTFS data and OpenTripPlanner
+- Supabase JavaScript client connected to the project database
+- Live autocomplete from verified places and the seeded 25 districts
+- PostgreSQL + PostGIS location schema with read-only public browser access
+- Planned: OpenStreetMap, GTFS data and OpenTripPlanner
 
 ## Run locally
 
@@ -37,13 +40,15 @@ Open http://localhost:3000.
 
 ## Environment
 
-Copy `.env.example` to `.env.local` when Supabase integration is introduced. Do not commit secrets.
+Copy `.env.example` to `.env.local` and run the app. The browser client uses `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. The publishable key is intended for public clients; database access is restricted by RLS and read-only grants. Never put a Supabase secret/service-role key in a `NEXT_PUBLIC_` variable or commit it.
+
+For Vercel, add the same two variables in Project Settings → Environment Variables, then redeploy.
 
 ## Planned milestones
 
-1. Frontend foundation (current)
-2. Foundational Supabase/PostgreSQL + PostGIS schema and province/district seed (migration added; apply it to your Supabase project)
-3. Verified bus route and timetable ingestion
+1. Frontend foundation (completed)
+2. Supabase/PostgreSQL + PostGIS schema, province/district seed and browser connection (completed)
+3. Verified bus route and timetable ingestion (next)
 4. Sri Lanka Railways timetable integration
 5. Multimodal routing (bus + rail transfers)
 6. Map and nearby-stop discovery
