@@ -10,6 +10,12 @@ import {
 
 type Mode = "all" | "bus" | "train";
 type Place = { name: string; district: string; kind: "town" | "district" };
+type RouteStop = { stop_sequence: number; transport_stops: { name_en: string; stop_type: string; is_verified: boolean } | null };
+type TransportRoute = {
+  id: number; code: string | null; name_en: string;
+  transport_mode: "bus" | "train"; route_status: "verified" | "unverified" | "inactive";
+  notes: string | null; route_stops: RouteStop[];
+};
 
 const popular = [
   { from: "Colombo Fort", to: "Kandy", label: "Hill Country" },
@@ -62,6 +68,7 @@ export default function Home() {
   const [language, setLanguage] = useState("English");
   const [notice, setNotice] = useState("");
   const [places, setPlaces] = useState<Place[]>([]);
+  const [routes, setRoutes] = useState<TransportRoute[]>([]);
   const [connection, setConnection] = useState<"checking" | "connected" | "missing" | "error">("checking");
 
   useEffect(() => {
@@ -69,12 +76,14 @@ export default function Home() {
     let active = true;
     async function loadLocations() {
       try {
-        const [districtResult, placeResult] = await Promise.all([
+        const [districtResult, placeResult, routeResult] = await Promise.all([
           supabase!.from("districts").select("name_en").order("name_en"),
-          supabase!.from("places").select("name_en, districts(name_en)").eq("is_verified", true).order("name_en")
+          supabase!.from("places").select("name_en, districts(name_en)").eq("is_verified", true).order("name_en"),
+          supabase!.from("transport_routes").select("id, code, name_en, transport_mode, route_status, notes, route_stops(stop_sequence, transport_stops(name_en, stop_type, is_verified))").order("transport_mode").order("name_en")
         ]);
         if (districtResult.error) throw districtResult.error;
         if (placeResult.error) throw placeResult.error;
+        if (routeResult.error) throw routeResult.error;
         if (!active) return;
         const districtOptions: Place[] = (districtResult.data ?? []).map(row => ({ name: row.name_en, district: row.name_en, kind: "district" }));
         const townOptions: Place[] = (placeResult.data ?? []).map(row => {
@@ -84,6 +93,7 @@ export default function Home() {
         });
         const merged = [...townOptions, ...districtOptions].filter((item, index, all) => all.findIndex(other => other.name.toLowerCase() === item.name.toLowerCase()) === index);
         setPlaces(merged);
+        setRoutes((routeResult.data ?? []) as unknown as TransportRoute[]);
         setConnection("connected");
       } catch (error) {
         console.error("Unable to load transport locations from Supabase", error);
@@ -118,7 +128,20 @@ export default function Home() {
       setNotice("Choose a location from the database suggestions. Verified town and stop data is still being added.");
       return;
     }
-    setNotice("Your locations were found in the Go Lanka database. Verified bus and train routes and timetables have not been published yet, so a journey result cannot be confirmed.");
+    const matchingRoute = routes.find(route => {
+      const orderedStops = [...(route.route_stops ?? [])].sort((a, b) => a.stop_sequence - b.stop_sequence);
+      const names = orderedStops.map(item => item.transport_stops?.name_en?.toLowerCase() ?? "");
+      const fromIndex = names.findIndex(name => name.includes(from.trim().toLowerCase()));
+      const toIndex = names.findIndex(name => name.includes(to.trim().toLowerCase()));
+      return fromIndex >= 0 && toIndex > fromIndex;
+    });
+    if (matchingRoute?.transport_mode === "train" && matchingRoute.route_status === "verified") {
+      setNotice("A verified Batticaloa railway-line segment connects these stations. Current departure times and train availability are not yet loaded, so check Sri Lanka Railways before travelling.");
+    } else if (matchingRoute?.transport_mode === "bus") {
+      setNotice("A bus corridor is recorded for these locations, but it is marked unverified. Its current operation, exact stops and timetable must be confirmed before it can be recommended.");
+    } else {
+      setNotice("These locations are in the database, but we do not yet have a verified route between them.");
+    }
   }
 
   return (
@@ -215,6 +238,34 @@ export default function Home() {
             </button>
           ))}
         </div>
+      </section>
+
+      <section className="route-catalog section-shell" id="batticaloa-routes">
+        <div className="section-heading">
+          <div><span className="section-kicker">FIRST DATA RELEASE</span><h2>Batticaloa transport routes</h2><p>Published route records with their verification status and source notes.</p></div>
+          <span className="route-total">{routes.length} route records</span>
+        </div>
+        {connection === "checking" ? <p className="route-empty">Loading route data…</p> :
+          routes.length === 0 ? <p className="route-empty">No route records have been published yet.</p> :
+          <div className="route-list">
+            {routes.map(route => {
+              const orderedStops = [...(route.route_stops ?? [])].sort((a, b) => a.stop_sequence - b.stop_sequence);
+              const stopNames = orderedStops.map(item => (item.transport_stops?.name_en ?? "Stop pending")
+                .replace(" Railway Station", "")
+                .replace(" bus origin (location to confirm)", "")
+                .replace(" bus destination (stop to confirm)", "")
+                .replace(" bus destination (exact stop to confirm)", ""));
+              return <article className="route-card" key={route.id}>
+                <div className="route-card-top">
+                  <span className={`route-mode-icon ${route.transport_mode}`}>{route.transport_mode === "train" ? <TrainFront size={18} /> : <BusFront size={18} />}</span>
+                  <span className={`route-status ${route.route_status}`}>{route.route_status === "verified" ? "Route verified" : route.route_status === "inactive" ? "Inactive" : "Needs verification"}</span>
+                </div>
+                <h3>{route.name_en}</h3>
+                <div className="route-stop-line">{stopNames.map((name, index) => <span key={`${route.id}-${index}`}>{index > 0 && <ArrowRight size={13} />}{name}</span>)}</div>
+                {route.notes && <p>{route.notes}</p>}
+              </article>;
+            })}
+          </div>}
       </section>
 
       <section className="features" id="how-it-works">
