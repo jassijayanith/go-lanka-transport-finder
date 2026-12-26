@@ -22,3 +22,8 @@
 .route-card p{font-size:10px;line-height:1.7;color:#71848c;margin:13px 0 0;padding-top:11px;border-top:1px solid #eff3f1}
 .route-empty{font-size:12px;color:#71848c;background:#f5f8f7;border-radius:8px;padding:18px}
 @media(max-width:650px){.route-catalog{padding-top:55px;padding-bottom:60px}.route-list{grid-template-columns:1fr}.route-total{font-size:9px;padding:8px}.route-card{padding:15px}}
+
+.route-source{display:inline-flex;align-items:center;gap:6px;margin-top:11px;color:#12875d;font-size:10px;font-weight:700}
+.route-source:hover{text-decoration:underline}
+.route-advisory{margin-top:18px;padding:14px 16px;border-left:3px solid #c58b2e;border-radius:7px;background:#fff8e9;color:#765a2d;font-size:11px;line-height:1.8}
+.route-advisory strong{color:#624719}
