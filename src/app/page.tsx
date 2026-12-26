@@ -17,6 +17,7 @@ type TransportRoute = {
   notes: string | null; route_stops: RouteStop[];
   data_sources: { publisher: string; dataset_name: string; source_url: string | null } | null;
 };
+type JourneyMatch = { route: TransportRoute; stops: string[]; reversed: boolean };
 
 const popular = [
   { from: "Colombo Fort", to: "Kandy", label: "Hill Country" },
@@ -68,6 +69,7 @@ export default function Home() {
   const [date, setDate] = useState("");
   const [language, setLanguage] = useState("English");
   const [notice, setNotice] = useState("");
+  const [journeyMatches, setJourneyMatches] = useState<JourneyMatch[]>([]);
   const [places, setPlaces] = useState<Place[]>([]);
   const [routes, setRoutes] = useState<TransportRoute[]>([]);
   const [connection, setConnection] = useState<"checking" | "connected" | "missing" | "error">("checking");
@@ -112,6 +114,7 @@ export default function Home() {
 
   function searchJourney(e: React.FormEvent) {
     e.preventDefault();
+    setJourneyMatches([]);
     if (!from.trim() || !to.trim()) {
       setNotice("Please enter both your starting point and destination.");
       return;
@@ -129,27 +132,33 @@ export default function Home() {
       setNotice("Choose a location from the database suggestions. Verified town and stop data is still being added.");
       return;
     }
-    const matchingRoutes = routes
-      .filter(route => (mode === "all" || route.transport_mode === mode) && route.route_status !== "inactive")
-      .filter(route => {
-        const orderedStops = [...(route.route_stops ?? [])].sort((a, b) => a.stop_sequence - b.stop_sequence);
-        const names = orderedStops.map(item => item.transport_stops?.name_en?.toLowerCase() ?? "");
-        const fromIndex = names.findIndex(name => name.includes(from.trim().toLowerCase()));
-        const toIndex = names.findIndex(name => name.includes(to.trim().toLowerCase()));
-        return fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex;
-      });
-    // In All mode, prefer a recorded bus corridor so a rail advisory does not
-    // obscure other route records for the same journey.
-    const matchingRoute = mode === "all"
-      ? matchingRoutes.find(route => route.transport_mode === "bus") ?? matchingRoutes.find(route => route.transport_mode === "train")
-      : matchingRoutes.find(route => route.route_status === "verified") ?? matchingRoutes[0];
 
-    if (matchingRoute?.transport_mode === "train" && matchingRoute.route_status === "verified") {
-      setNotice("Railway connection found: the Batticaloa railway-line segment connects these stations. Current departure times and train availability are not yet loaded. Check Sri Lanka Railways before travelling.");
-    } else if (matchingRoute?.transport_mode === "bus") {
-      setNotice("Bus corridor found: this route is recorded for these locations, but it still needs verification. Confirm current operation, exact stops and timetable with the relevant operator before travelling.");
+    const matches: JourneyMatch[] = routes
+      .filter(route => (mode === "all" || route.transport_mode === mode) && route.route_status !== "inactive")
+      .flatMap(route => {
+        const ordered = [...(route.route_stops ?? [])].sort((a, b) => a.stop_sequence - b.stop_sequence);
+        const names = ordered.map(item => item.transport_stops?.name_en ?? "Stop pending");
+        const origin = names.findIndex(name => name.toLowerCase().includes(from.trim().toLowerCase()));
+        const destination = names.findIndex(name => name.toLowerCase().includes(to.trim().toLowerCase()));
+        if (origin < 0 || destination < 0 || origin === destination) return [];
+        const reversed = origin > destination;
+        const segment = reversed
+          ? names.slice(destination, origin + 1).reverse()
+          : names.slice(origin, destination + 1);
+        return [{ route, stops: segment, reversed }];
+      })
+      .sort((a, b) =>
+        Number(b.route.route_status === "verified") - Number(a.route.route_status === "verified") ||
+        (a.route.transport_mode === "bus" ? -1 : 1)
+      );
+
+    setJourneyMatches(matches);
+    if (matches.length === 0) {
+      setNotice("No route record currently connects these two locations in the selected transport mode.");
     } else {
-      setNotice("These locations are in the database, but we do not yet have a verified route between them.");
+      const busCount = matches.filter(match => match.route.transport_mode === "bus").length;
+      const trainCount = matches.filter(match => match.route.transport_mode === "train").length;
+      setNotice(`${matches.length} route record${matches.length === 1 ? "" : "s"} found. ${busCount} bus and ${trainCount} railway record${trainCount === 1 ? "" : "s"}.`);
     }
   }
 
@@ -218,6 +227,41 @@ export default function Home() {
             </div>
             <button className="search-button" type="submit"><Search size={19} /> Find my journey <ArrowRight size={18} /></button>
             {notice && <p className="notice" role="status">{notice}</p>}
+            {journeyMatches.length > 0 && (
+              <div className="journey-results" aria-live="polite">
+                {journeyMatches.map(({ route, stops, reversed }) => (
+                  <article className="journey-result-card" key={route.id}>
+                    <div className="journey-result-heading">
+                      <span className={`route-mode-icon ${route.transport_mode}`}>
+                        {route.transport_mode === "train" ? <TrainFront size={17} /> : <BusFront size={17} />}
+                      </span>
+                      <div className="journey-result-title">
+                        <strong>{route.name_en}</strong>
+                        <small>{route.code ? `Route ${route.code} · ` : ""}{reversed ? "Reverse direction recorded" : "Recorded direction"}</small>
+                      </div>
+                      <span className={`route-status ${route.route_status}`}>
+                        {route.route_status === "verified" ? "Verified" : "Needs verification"}
+                      </span>
+                    </div>
+                    <div className="journey-stop-path">
+                      {stops.map((stop, index) => (
+                        <span className="journey-stop" key={`${route.id}-${index}`}>
+                          {index > 0 && <ArrowRight size={13} />}
+                          <b>{stop.replace(" Railway Station", "").replace(" Bus Stand", "").replace(" Bus Stop", "")}</b>
+                        </span>
+                      ))}
+                    </div>
+                    <div className="journey-result-meta">
+                      <span>{route.transport_mode === "train" ? "Rail corridor" : "Bus corridor"} · recorded route, not a confirmed departure</span>
+                      {route.data_sources?.source_url && (
+                        <a href={route.data_sources.source_url} target="_blank" rel="noreferrer">View source <ArrowRight size={12} /></a>
+                      )}
+                    </div>
+                    {route.route_status !== "verified" && <p className="journey-caution">Current operation, exact boarding points and timetable are not confirmed. Check with the operator before travelling.</p>}
+                  </article>
+                ))}
+              </div>
+            )}
           </form>
           <div className="planner-foot"><span><ShieldCheck size={14} /> {connection === "connected" ? `${places.filter(place => place.kind === "district").length} districts loaded from Supabase` : connection === "checking" ? "Connecting to location database…" : connection === "missing" ? "Database configuration required" : "Database connection unavailable"}</span><span>{connection === "connected" ? "Database connected" : "Free to use"}</span></div>
         </div>
