@@ -43,3 +43,8 @@
 .journey-result-meta a{display:inline-flex;align-items:center;gap:4px;color:#12875d;font-weight:700;white-space:nowrap}
 .journey-caution{margin:10px 0 0;padding-top:9px;border-top:1px solid #e9efec;color:#8a641f;font-size:9px;line-height:1.6}
 @media(max-width:650px){.journey-result-meta{align-items:flex-start;flex-direction:column;gap:6px}.journey-result-heading{flex-wrap:wrap}.journey-result-heading .route-status{margin-left:auto}}
+
+.booking-link{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:12px;padding:11px 13px;border-radius:8px;background:#12875d;color:#fff;font-size:11px;font-weight:800;transition:background .15s ease}
+.booking-link:hover{background:#08784f}
+.booking-link svg:last-child{margin-left:auto}
+.booking-disclaimer{margin:7px 0 0;color:#87969a;font-size:9px;line-height:1.55}
