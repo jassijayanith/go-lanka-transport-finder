@@ -26,6 +26,24 @@ const popular = [
   { from: "Batticaloa", to: "Colombo Fort", label: "Eastern Province" }
 ];
 
+function getLocalDateString() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function buildBusBookingUrl(origin: string, destination: string, travelDate: string) {
+  const url = new URL("https://sltb.eseat.lk/search");
+  url.searchParams.set("type", "1");
+  url.searchParams.set("from", origin.trim());
+  url.searchParams.set("to", destination.trim());
+  url.searchParams.set("from_date", travelDate || getLocalDateString());
+  url.searchParams.set("to_date", "");
+  return url.toString();
+}
+
 function LocationInput({ label, value, onChange, placeholder, places }: {
   label: string; value: string; onChange: (value: string) => void; placeholder: string; places: Place[];
 }) {
@@ -261,7 +279,7 @@ export default function Home() {
                       className="booking-link"
                       href={route.transport_mode === "train"
                         ? "https://seatreservation.railway.gov.lk/mtktwebslr/"
-                        : "https://www.busticket.gov.lk/"}
+                        : buildBusBookingUrl(from, to, date)}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -269,7 +287,7 @@ export default function Home() {
                       {route.transport_mode === "train" ? "Book train seats" : "Book bus tickets"}
                       <ArrowRight size={14} />
                     </a>
-                    <p className="booking-disclaimer">Booking opens on the official external ticketing website. Availability, eligible services and final fare are confirmed there; Go Lanka does not take payment or issue tickets.</p>
+                    <p className="booking-disclaimer">Bus booking opens on SLTB eSeat with your origin, destination and travel date prefilled. Train booking opens on the official railway portal. Confirm service availability and final fare with the provider.</p>
                     {route.route_status !== "verified" && <p className="journey-caution">Current operation, exact boarding points and timetable are not confirmed. Check with the operator before travelling.</p>}
                   </article>
                 ))}
