@@ -6,15 +6,14 @@ A nationwide public transport discovery and journey-planning platform for Sri La
 
 ## Current status
 
-This repository contains the first responsive frontend milestone:
-- Go Lanka landing page and brand styling
-- Origin and destination search UI with sample place suggestions
-- Origin/destination swap control
-- Travel date and transport-mode selectors
-- Popular journey shortcuts
-- Responsive desktop and mobile layouts
+The responsive frontend is connected to Supabase and now includes the first Batticaloa transport data release:
+- Live autocomplete from verified districts and named places
+- Batticaloa railway-line district segment with six station records
+- Three Batticaloa bus corridor records sourced from the UDA development plan and clearly marked unverified
+- Route catalogue showing route status, stop sequence and source notes
+- Journey lookup distinguishes documented railway segments from unverified bus corridors
 
-**Important:** Search suggestions are currently a small demonstration list. No verified timetable, fare, live vehicle or routing service is connected yet. The interface does not claim to return live or confirmed journey results.
+**Important:** Current train departure times, bus schedules, fares, exact bus boarding points and intermediate bus stops have not yet been loaded. The three bus corridors are historical planning references and must be reconfirmed before being recommended.
 
 ## Technology
 
@@ -48,8 +47,8 @@ For Vercel, add the same two variables in Project Settings → Environment Varia
 
 1. Frontend foundation (completed)
 2. Supabase/PostgreSQL + PostGIS schema, province/district seed and browser connection (completed)
-3. Verified bus route and timetable ingestion (next)
-4. Sri Lanka Railways timetable integration
+3. Batticaloa bus corridor verification, exact stops and timetable collection (in progress)
+4. Batticaloa railway timetable integration
 5. Multimodal routing (bus + rail transfers)
 6. Map and nearby-stop discovery
 7. Community updates with moderation and freshness labels
