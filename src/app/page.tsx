@@ -257,6 +257,19 @@ export default function Home() {
                         <a href={route.data_sources.source_url} target="_blank" rel="noreferrer">View source <ArrowRight size={12} /></a>
                       )}
                     </div>
+                    <a
+                      className="booking-link"
+                      href={route.transport_mode === "train"
+                        ? "https://seatreservation.railway.gov.lk/mtktwebslr/"
+                        : "https://www.busticket.gov.lk/"}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Ticket size={15} />
+                      {route.transport_mode === "train" ? "Book train seats" : "Book bus tickets"}
+                      <ArrowRight size={14} />
+                    </a>
+                    <p className="booking-disclaimer">Booking opens on the official external ticketing website. Availability, eligible services and final fare are confirmed there; Go Lanka does not take payment or issue tickets.</p>
                     {route.route_status !== "verified" && <p className="journey-caution">Current operation, exact boarding points and timetable are not confirmed. Check with the operator before travelling.</p>}
                   </article>
                 ))}
